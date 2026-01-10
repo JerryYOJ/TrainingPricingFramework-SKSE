@@ -3,6 +3,7 @@
 #include "TrainingPrice.h"
 
 #include "../../ConfigManager.h"
+#include "../../PerkEntryPointExtenderAPI.h"
 
 void TrainingPrice::Install() {
 
@@ -18,9 +19,19 @@ float TrainingPrice::GetCost(unsigned int a_av)
 		logger::critical("No training menu???");
 		return cost;
 	}
-
 	auto&& trainer = menu->GetRuntimeData().trainer;
+
+	auto&& player = RE::PlayerCharacter::GetSingleton();
+	auto old = player->GetPlayerRuntimeData().advanceSkill;
+	player->GetPlayerRuntimeData().advanceSkill = (RE::ActorValue)a_av;
+
+	RE::HandleEntryPoint(RE::PerkEntryPoint::kModBuyPrices, RE::PlayerCharacter::GetSingleton(), PEPE::EntryPointFlag::None, cost, "TrainingCost", trainer);
+
+	player->GetPlayerRuntimeData().advanceSkill = old;
+
 	cost *= ConfigManager::getInstance().Check(trainer);
+
+	cost = std::roundf(cost);
 
 	return cost;
 }

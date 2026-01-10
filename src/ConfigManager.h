@@ -21,7 +21,7 @@ public:
 	}
 
 	float Check(RE::Actor* trainerRef) {
-		const auto&& player = RE::PlayerCharacter::GetSingleton();
+		auto&& player = RE::PlayerCharacter::GetSingleton();
 		auto&& trainer = trainerRef->GetActorBase();
 		float res = 1.0f;
 		
@@ -36,7 +36,8 @@ public:
 					if(race == nullptr || !race->HasKeywordInArray(r.trainerKeywords, true)) continue;
 			if (r.perk && !player->HasPerk(r.perk)) continue;
 			if (!r.locations.empty() && !isPlayerinAnyLoc(r.locations)) continue;
-			if (!r.trainerFactions.empty() && !isNpcinAllFac(trainer, r.trainerFactions)) continue;
+			if (!r.trainerFactions.empty() && !isActorinAllFac(trainerRef, r.trainerFactions)) continue;
+			if (!r.playerFactions.empty() && !isActorinAllFac(player, r.playerFactions)) continue;
 			if (!r.quest.check()) continue;
 			if (!r.global.check()) continue;
 			if (r.conditionPerk && !r.conditionPerk->perkConditions.IsTrue(player, trainerRef)) continue;
@@ -48,9 +49,9 @@ public:
 		return res;
 	}
 private:
-	bool isNpcinAllFac(RE::TESNPC*& npc, std::vector<RE::TESFaction*>& facs) {
+	bool isActorinAllFac(RE::Actor* act, std::vector<RE::TESFaction*>& facs) {
 		for (auto&& fac : facs) {
-			if (!npc->IsInFaction(fac)) return false;
+			if (!act->IsInFaction(fac)) return false;
 		}
 		return true;
 	}
@@ -167,6 +168,24 @@ private:
 					continue;
 				}
 			}
+			if (it.contains("playerFactions")) {
+				const auto& r = it.at("playerFactions");
+
+				try {
+					for (auto&& fac : r) {
+						auto&& tmp = RE::TESForm::LookupByEditorID<RE::TESFaction>(fac);
+
+						if (tmp == nullptr) throw std::exception(std::format("faction not found! {}", fac.dump()).c_str());
+
+						newRule.playerFactions.push_back(tmp);
+					}
+				}
+				catch (std::exception& e) {
+					logger::warn("Error proccessing rule {} {}", r.dump(), e.what());
+					continue;
+				}
+
+			}
 			if (it.contains("global")) {
 				const auto& r = it.at("global");
 
@@ -278,6 +297,7 @@ private:
 		std::vector<RE::BGSKeyword*> trainerKeywords{};
 		RE::BGSPerk* perk = nullptr;
 		std::vector<RE::BGSLocation*> locations{};
+		std::vector<RE::TESFaction*> playerFactions{};
 		std::vector<RE::TESFaction*> trainerFactions{};
 		GlobalVarRule global{};
 		QuestRule quest{};
